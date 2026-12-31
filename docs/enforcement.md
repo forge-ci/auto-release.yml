@@ -29,7 +29,7 @@ with the compiled policy passes the strict gate.
 1. Start with the read-only inventory. Group results by release product.
    A Rust-only package or a multi-stage native installer may need a future
    profile. Keep its current protections during migration.
-2. Run the size check immediately after packaging each platform on PRs.
+2. Run the size check immediately after packaging each platform in pre-tag rehearsals.
    Test a deliberately oversized fixture so the build fails *before* a tag.
 3. For compatible consumers, install the generated graph. In a separately
    managed required check, check out the proposed tree with persisted
@@ -45,11 +45,14 @@ with the compiled policy passes the strict gate.
    - uses: forge-ci/auto-release.yml@APPROVED_FULL_COMMIT_SHA
    ```
 
-4. Require the independent check and the generated verify job for protected
+4. Require the independent check and the generated lint job for protected
    branches and merge queues. Review the list of allowed publishers in each
    registry. Restrict environment access to protected tags, require review
    for changes to budgets and target coverage, and disallow bypass lanes.
-5. Promote cohorts only after the first successful native verification and
+5. Dispatch the workflow on the candidate SHA’s branch and confirm verify
+   passes on that exact commit before creating a tag. A PR lint result alone
+   does not prove native execution.
+6. Promote cohorts only after the first successful native verification and
    a release inspection. Inventory reports alone do not change rulesets,
    permissions, workflow files or registry settings.
 
