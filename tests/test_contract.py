@@ -266,3 +266,21 @@ class Contract(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("SIZE", output.getvalue())
         self.assertFalse((wheel.parent / "proof.json").exists())
+
+    def test_gen_047_pr_and_queue_only_check_policy(self):
+        self.policy.write_text('npm = "example-tool"\n' + SOURCE)
+        plan = yaml.safe_load(render(load(self.policy), SHA))
+        for event in ("pull_request", "merge_group", "workflow_dispatch", "schedule"):
+            self.assertIn(event, plan["on"])
+        jobs = plan["jobs"]
+        self.assertNotIn("if", jobs["lint"])
+        for name in ("pack", "linux", "windows", "macos"):
+            self.assertEqual(jobs[name]["needs"], "lint")
+            self.assertEqual(
+                jobs[name]["if"],
+                "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))",
+            )
+        self.assertEqual(
+            jobs["github"]["if"],
+            "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')",
+        )

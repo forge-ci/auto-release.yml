@@ -1,8 +1,9 @@
 # auto-release.yml
 
 A release contract for fleets shipping native Python wheels, with optional npm
-publication. The compiler generates the same build and verification jobs on
-pull requests, merge groups and tags. Only tags can publish.
+publication. Pull requests and merge groups lint policy and workflow drift. Nightly
+and manual rehearsals run the same native builds and verification as a tag,
+without publishing. Only tag pushes can publish (Forge CI GEN-047).
 
 ```text
 lint → native build + size + install + smoke (in parallel) → verify
@@ -56,7 +57,7 @@ independent of the maximum size a registry might accept.
    `.github/workflows/auto-release.yml`. Retire competing publishers.
    Configure the registry trusted publishers for the exact owner, repo,
    workflow filename and gated environments. Protect tags, hook changes,
-   release.toml and workflow changes. Require the verification job on PRs.
+   release.toml and workflow changes. Require the lint job on PRs and run a manual rehearsal before tagging.
    See [fleet enforcement](docs/enforcement.md).
 5. Use a protected tag equal to the candidate version, optionally prefixed
    with `v`. A tag run builds fresh evidence for that commit. Never move a

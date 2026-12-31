@@ -11,6 +11,9 @@ DOWNLOAD = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
 NODE = "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38"
 PYPI = "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086"
 TAG = "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')"
+REHEARSAL = (
+    f"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || ({TAG})"
+)
 UBUNTU = "ubuntu-24.04"
 CHECK_HASH = """set -euo pipefail
 echo "$EXPECTED  SHA256SUMS" | sha256sum --check --strict
@@ -59,6 +62,7 @@ def render(contract, pin):
     for target, rule in contract.targets.items():
         jobs[target] = {
             "needs": "lint",
+            "if": REHEARSAL,
             "runs-on": rule.runner,
             "steps": [
                 *base(contract, pin),
@@ -77,6 +81,7 @@ def render(contract, pin):
     if contract.npm:
         jobs["pack"] = {
             "needs": "lint",
+            "if": REHEARSAL,
             "runs-on": UBUNTU,
             "steps": [
                 action(CHECKOUT, **{"persist-credentials": False}),
@@ -162,7 +167,13 @@ echo "digest=$digest" >> "$GITHUB_OUTPUT"
     }
     plan = {
         "name": "Release proof",
-        "on": {"pull_request": {}, "merge_group": {}, "push": {"tags": ["*"]}},
+        "on": {
+            "pull_request": {},
+            "merge_group": {},
+            "workflow_dispatch": {},
+            "schedule": [{"cron": "17 3 * * *"}],
+            "push": {"tags": ["*"]},
+        },
         "permissions": {"contents": "read"},
         "jobs": jobs,
     }
