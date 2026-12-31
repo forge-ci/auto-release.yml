@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Exercise the actual readback script with local fixture files, including two tamper cases.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+copy_script=$(uv run --frozen python -c 'from release_proof.workflow import COPY; print(COPY.replace("gh release download", "fixture_download"))')
+[[ "$copy_script" == *fixture_download* ]]
+mkdir -p build
+root=$(mktemp -d "$PWD/build/readback-XXXXXXXX")
+export GITHUB_REPOSITORY=example/tool GITHUB_REF_NAME=1.0
+fixture_download() {
+  [[ $1 == "$GITHUB_REF_NAME" && $2 == --repo && $3 == "$GITHUB_REPOSITORY" && $4 == -p ]]
+  cp "$root/assets/$5" .
+}
+mkdir "$root/assets" "$root/ok" "$root/bytes" "$root/manifest"
+printf 'wheel' >"$root/assets/tool.whl"
+printf 'tarball' >"$root/assets/tool.tgz"
+(cd "$root/assets" && sha256sum tool.whl tool.tgz >SHA256SUMS)
+EXPECTED=$(sha256sum "$root/assets/SHA256SUMS" | cut -d' ' -f1)
+export EXPECTED root
+export -f fixture_download
+(cd "$root/ok" && bash -c "$copy_script")
+cmp "$root/assets/tool.whl" "$root/ok/fetched/tool.whl"
+cmp "$root/assets/tool.tgz" "$root/ok/fetched/tool.tgz"
+printf 'changed' >>"$root/assets/tool.whl"
+if (cd "$root/bytes" && bash -c "$copy_script") >"$root/log" 2>&1; then
+  echo 'altered wheel passed verification' >&2
+  exit 1
+fi
+grep -q 'tool.whl: FAILED' "$root/log"
+(cd "$root/assets" && sha256sum tool.whl tool.tgz >SHA256SUMS)
+if (cd "$root/manifest" && bash -c "$copy_script") >"$root/log" 2>&1; then
+  echo 'altered manifest passed verification' >&2
+  exit 1
+fi
+grep -q 'SHA256SUMS: FAILED' "$root/log"
+test ! -e "$root/manifest/fetched/tool.whl"
+echo 'Readback rejected both altered bytes and a replaced manifest'

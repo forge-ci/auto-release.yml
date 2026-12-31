@@ -1,0 +1,17 @@
+name: Release policy gate
+description: Check a consumer checkout against the pinned release graph without running its code
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+      with:
+        enable-cache: false
+    - name: Lint release policy and detect bypasses
+      shell: bash
+      env:
+        RULES: ${{ github.action_path }}
+        PIN: ${{ github.action_ref }}
+      run: |
+        set -euo pipefail
+        cd "$RULES"
+        uv run --frozen --isolated python -I -m release_proof fleet --revision "$PIN" "$GITHUB_WORKSPACE"

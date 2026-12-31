@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+uv run --frozen python -m unittest discover -s tests
+uvx ruff check release_proof tests
+uvx ruff format --check release_proof tests
+pin=$(git rev-parse HEAD)
+uv run --frozen release-proof --policy examples/clud.toml render --revision "$pin" |
+  uvx --from actionlint-py actionlint -
+uv run --frozen python - "$pin" <<'PY' | uvx --from actionlint-py actionlint -
+from dataclasses import replace
+from pathlib import Path
+import sys
+from release_proof import load, render
+print(render(replace(load(Path("examples/release.toml")),npm="@example/tool"),sys.argv[1]))
+PY
+./tools/test-copy
