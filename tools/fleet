@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Read the default branch of each explicitly named consumer without checking out or executing it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if (( $# == 0 )); then echo "usage: tools/fleet OWNER/REPO [...]" >&2; exit 2; fi
+pin=$(git rev-parse HEAD)
+query='query($owner:String!, $name:String!) {
+  repository(owner:$owner,name:$name) {
+    nameWithOwner
+    commit:object(expression:"HEAD"){oid}
+    policy:object(expression:"HEAD:release.toml"){...on Blob{text isTruncated}}
+    config:object(expression:"HEAD:ci.toml"){...on Blob{text isTruncated}}
+    workflows:object(expression:"HEAD:.github/workflows"){
+      ...on Tree{entries{name object{...on Blob{text isTruncated}}}}
+    }
+    hooks:object(expression:"HEAD:ci"){...on Tree{entries{name type}}}
+  }
+}'
+status=0
+for slug in "$@"; do
+  [[ $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || exit 2
+  gh api graphql -f query="$query" -f owner="${slug%/*}" -f name="${slug#*/}" |
+    uv run --frozen python -m release_proof.remote "$pin" || status=1
+done
+exit "$status"
